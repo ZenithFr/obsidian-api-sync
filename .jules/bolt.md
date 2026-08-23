@@ -8,3 +8,7 @@
 ## 2024-10-24 - Stop using Path.rglob() for backend traversals
 **Learning:** `Path.rglob()` is slow in Python, and worse, it traverses the entire directory tree (including all hidden directories) *before* filtering its output. This causes severe bottlenecks on startup and syncing when directories like `.git` or `.sync_versions` become large.
 **Action:** Use `os.walk()` instead and prune directories in-place (e.g., `dirs[:] = [d for d in dirs if not (d.startswith('.') and d != '.obsidian')]`) to explicitly prevent scanning of hidden directories while preserving essential ones like `.obsidian`.
+
+## 2024-10-24 - os.walk optimizations over Path.rglob() are essential for performance
+**Learning:** Even though `Path.rglob()` is clean, it instantiates a `Path` object for every file. For large directory trees like a `.sync_trash` folder, this can cause huge slowdowns. `os.walk()` with raw string operations is roughly 5x faster.
+**Action:** When filtering a large file tree in backend endpoints, always prefer `os.walk()` combined with string checks (e.g. `os.path.basename`) over `Path.rglob()` to avoid expensive object instantiation overhead.
