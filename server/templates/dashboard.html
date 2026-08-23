@@ -642,7 +642,7 @@
           <h2 class="text-xl font-semibold text-on-surface">Deleted Files</h2>
           <p class="text-sm text-muted mt-1">Files deleted from sync are kept here for 30 days.</p>
         </div>
-        <button onclick="loadTrash()" class="btn-link">
+        <button onclick="loadTrash(this)" class="btn-link disabled:opacity-50 disabled:cursor-not-allowed">
           <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg> Refresh
         </button>
       </div>
@@ -1108,17 +1108,33 @@ async function loadHistory() {
     const safeDisplay = escapeHtml(filePath);
     row.innerHTML = `
       <span class="text-sm font-mono text-muted">${safeDisplay}</span>
-      <button class="btn-secondary text-xs !h-8 !px-3">Versions</button>
+      <button class="btn-secondary text-xs !h-8 !px-3 disabled:opacity-50 disabled:cursor-not-allowed">Versions</button>
     `;
-    row.querySelector('button').addEventListener('click', () => loadFileVersions(filePath));
+    row.querySelector('button').addEventListener('click', (e) => loadFileVersions(filePath, e.currentTarget));
     container.appendChild(row);
   }
 }
 
-async function loadFileVersions(path) {
-  const encoded = path.split('/').map(encodeURIComponent).join('/');
-  const resp = await apiFetch(`/api/history/versions/${encoded}`);
-  const data = await resp.json();
+async function loadFileVersions(path, btn) {
+  if (btn) {
+    if (!btn.dataset.originalHtml) btn.dataset.originalHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = `<svg class="w-3 h-3 animate-spin inline mr-1" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>Loading...`;
+  }
+
+  let resp, data;
+  try {
+    const encoded = path.split('/').map(encodeURIComponent).join('/');
+    resp = await apiFetch(`/api/history/versions/${encoded}`);
+    data = await resp.json();
+  } catch (e) {
+    showToast('Failed to load versions.', 'error');
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = btn.dataset.originalHtml;
+    }
+    return;
+  }
   const versions = data.versions || [];
   
   document.getElementById('history-detail-title').textContent = path;
@@ -1133,33 +1149,54 @@ async function loadFileVersions(path) {
       tr.innerHTML = `
         <td>${new Date(v.ts).toLocaleString()}</td>
         <td>${(v.size / 1024).toFixed(1)} KB</td>
-        <td><button class="btn-link text-xs">Restore</button></td>
+        <td><button class="btn-link text-xs disabled:opacity-50 disabled:cursor-not-allowed">Restore</button></td>
       `;
-      tr.querySelector('button').addEventListener('click', () => restoreVersion(path, v.ts));
+      tr.querySelector('button').addEventListener('click', (e) => restoreVersion(path, v.ts, e.currentTarget));
       tbody.appendChild(tr);
     }
   }
   document.getElementById('history-detail').classList.remove('hidden');
+
+  if (btn) {
+    btn.disabled = false;
+    btn.innerHTML = btn.dataset.originalHtml;
+  }
 }
 
 function closeHistoryDetail() {
   document.getElementById('history-detail').classList.add('hidden');
 }
 
-async function restoreVersion(path, ts) {
+async function restoreVersion(path, ts, btn) {
   if (!confirm(`Restore version from ${new Date(ts).toLocaleString()}? The current file will be moved to trash first.`)) return;
+
+  if (btn) {
+    if (!btn.dataset.originalHtml) btn.dataset.originalHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = `<svg class="w-3 h-3 animate-spin inline mr-1" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>Restoring...`;
+  }
+
   const encoded = path.split('/').map(encodeURIComponent).join('/');
   try {
     const resp = await apiFetch(`/api/history/restore-version/${encoded}?ts=${ts}`, { method: 'POST' });
     if (!resp.ok) {
       const err = await resp.json().catch(() => ({}));
       showToast(err.detail || 'Restore failed.', 'error');
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = btn.dataset.originalHtml;
+      }
       return;
     }
     showToast('Version restored successfully');
+    // Note: loadFileVersions will re-render the list so we don't need to manually reset the button state on success
     loadFileVersions(path);
   } catch (e) {
     showToast('Restore failed.', 'error');
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = btn.dataset.originalHtml;
+    }
   }
 }
 
@@ -1173,7 +1210,13 @@ document.getElementById('history-search')?.addEventListener('input', function() 
 
 /* ── Trash ────────────────────────────────────────────────────────── */
 
-async function loadTrash() {
+async function loadTrash(btn) {
+  if (btn) {
+    if (!btn.dataset.originalHtml) btn.dataset.originalHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = `<svg class="w-4 h-4 animate-spin inline mr-1" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg> Refreshing...`;
+  }
+
   const container = document.getElementById('trash-list-content');
   container.innerHTML = '<p class="text-muted text-sm py-4 text-center">Loading…</p>';
 
@@ -1183,6 +1226,10 @@ async function loadTrash() {
     data = await resp.json();
   } catch(e) {
     container.innerHTML = '<p class="text-error text-sm py-4 text-center">Failed to load trash.</p>';
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = btn.dataset.originalHtml;
+    }
     return;
   }
 
@@ -1207,28 +1254,48 @@ async function loadTrash() {
       <td class="font-mono text-xs">${escapeHtml(f.original_path)}</td>
       <td>${new Date(f.ts).toLocaleString()}</td>
       <td>${(f.size / 1024).toFixed(1)} KB</td>
-      <td><button class="btn-link text-xs">Restore</button></td>`;
-    tr.querySelector('button').addEventListener('click', () => restoreTrash(f.trash_path, f.original_path));
+      <td><button class="btn-link text-xs disabled:opacity-50 disabled:cursor-not-allowed">Restore</button></td>`;
+    tr.querySelector('button').addEventListener('click', (e) => restoreTrash(f.trash_path, f.original_path, e.currentTarget));
     tbody.appendChild(tr);
   }
 
   container.innerHTML = '';
   container.appendChild(table);
+
+  if (btn) {
+    btn.disabled = false;
+    btn.innerHTML = btn.dataset.originalHtml;
+  }
 }
 
-async function restoreTrash(trashPath, originalPath) {
+async function restoreTrash(trashPath, originalPath, btn) {
+  if (btn) {
+    if (!btn.dataset.originalHtml) btn.dataset.originalHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = `<svg class="w-3 h-3 animate-spin inline mr-1" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>Restoring...`;
+  }
+
   const params = new URLSearchParams({ trash_path: trashPath, original_path: originalPath });
   try {
     const resp = await apiFetch(`/api/history/restore-trash?${params}`, { method: 'POST' });
     if (!resp.ok) {
       const err = await resp.json().catch(() => ({}));
       showToast(err.detail || 'Restore failed.', 'error');
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = btn.dataset.originalHtml;
+      }
       return;
     }
     showToast(`✅ Restored: ${originalPath}`);
+    // Note: loadTrash will re-render the list so we don't need to manually reset the button state on success
     loadTrash();
   } catch(e) {
     showToast('Restore failed.', 'error');
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = btn.dataset.originalHtml;
+    }
   }
 }
 
