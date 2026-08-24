@@ -1,3 +1,4 @@
+import os
 import shutil
 import time
 import uuid
@@ -182,6 +183,7 @@ def list_versions(vault_path: Path, relative_file_path: str) -> list[dict]:
     versions.sort(key=lambda x: x["ts"], reverse=True)
     return versions
 
+
 def list_trash(vault_path: Path) -> list[dict]:
     """List all deleted files in the trash."""
     trash_dir = _get_trash_dir(vault_path)
@@ -189,30 +191,69 @@ def list_trash(vault_path: Path) -> list[dict]:
         return []
         
     trashed = []
-    for p in trash_dir.rglob('*'):
-        try:
-            ts_str, orig_name = p.name.split('_', 1)
-            if orig_name == p.parent.name:
-                ts = int(ts_str.split('-')[0])
-                dt = datetime.fromtimestamp(ts / 1000.0, tz=timezone.utc)
+    trash_dir_str = str(trash_dir)
+    vault_path_str = str(vault_path)
+
+    for root, dirs, files in os.walk(trash_dir_str):
+        parent_name = os.path.basename(root)
+
+        for f in files:
+            try:
+                ts_str, orig_name = f.split('_', 1)
+                if orig_name == parent_name:
+                    ts = int(ts_str.split('-')[0])
+                    dt = datetime.fromtimestamp(ts / 1000.0, tz=timezone.utc)
+                    full_path = os.path.join(root, f)
+
+                    orig_rel_path = os.path.relpath(root, trash_dir_str)
+                    trash_path = os.path.relpath(full_path, vault_path_str)
+
+                    size = os.path.getsize(full_path)
+
+                    trashed.append({
+                        "ts": ts,
+                        "date": dt.isoformat(),
+                        "original_path": orig_rel_path.replace('\\', '/'),
+                        "trash_path": trash_path.replace('\\', '/'),
+                        "size": size
+                    })
+            except (ValueError, OverflowError, OSError, IndexError):
+                pass
                 
-                orig_rel_path = p.parent.relative_to(trash_dir)
-                
-                size = 0
-                if p.is_file():
-                    size = p.stat().st_size
-                elif p.is_dir():
-                    size = sum(f.stat().st_size for f in p.rglob('*') if f.is_file())
-                
-                trashed.append({
-                    "ts": ts,
-                    "date": dt.isoformat(),
-                    "original_path": str(orig_rel_path).replace('\\', '/'),
-                    "trash_path": str(p.relative_to(vault_path)).replace('\\', '/'),
-                    "size": size
-                })
-        except (ValueError, OverflowError, OSError, IndexError):
-            pass
+        valid_dirs = []
+        for d in dirs:
+            try:
+                ts_str, orig_name = d.split('_', 1)
+                if orig_name == parent_name:
+                    ts = int(ts_str.split('-')[0])
+                    dt = datetime.fromtimestamp(ts / 1000.0, tz=timezone.utc)
+                    full_path = os.path.join(root, d)
+
+                    orig_rel_path = os.path.relpath(root, trash_dir_str)
+                    trash_path = os.path.relpath(full_path, vault_path_str)
+
+                    # Calculate directory size using os.walk
+                    size = 0
+                    for dirpath, _, filenames in os.walk(full_path):
+                        for filename in filenames:
+                            try:
+                                size += os.path.getsize(os.path.join(dirpath, filename))
+                            except OSError:
+                                pass
+
+                    trashed.append({
+                        "ts": ts,
+                        "date": dt.isoformat(),
+                        "original_path": orig_rel_path.replace('\\', '/'),
+                        "trash_path": trash_path.replace('\\', '/'),
+                        "size": size
+                    })
+                    continue
+            except (ValueError, OverflowError, OSError, IndexError):
+                pass
+            valid_dirs.append(d)
+        # Prune dirs so we don't recurse into directories that are trashed items themselves
+        dirs[:] = valid_dirs
                 
     trashed.sort(key=lambda x: x["ts"], reverse=True)
     return trashed
