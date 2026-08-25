@@ -1108,18 +1108,34 @@ async function loadHistory() {
     const safeDisplay = escapeHtml(filePath);
     row.innerHTML = `
       <span class="text-sm font-mono text-muted">${safeDisplay}</span>
-      <button class="btn-secondary text-xs !h-8 !px-3">Versions</button>
+      <button class="btn-secondary text-xs !h-8 !px-3 disabled:opacity-50 disabled:cursor-not-allowed">Versions</button>
     `;
-    row.querySelector('button').addEventListener('click', () => loadFileVersions(filePath));
+    row.querySelector('button').addEventListener('click', function() { loadFileVersions(filePath, this); });
     container.appendChild(row);
   }
 }
 
-async function loadFileVersions(path) {
-  const encoded = path.split('/').map(encodeURIComponent).join('/');
-  const resp = await apiFetch(`/api/history/versions/${encoded}`);
-  const data = await resp.json();
-  const versions = data.versions || [];
+async function loadFileVersions(path, btn) {
+  if (btn) {
+    if (!btn.dataset.originalHtml) btn.dataset.originalHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = 'Loading...';
+  }
+
+  let versions = [];
+  try {
+    const encoded = path.split('/').map(encodeURIComponent).join('/');
+    const resp = await apiFetch(`/api/history/versions/${encoded}`);
+    const data = await resp.json();
+    versions = data.versions || [];
+  } catch (err) {
+    showToast('Failed to load versions', 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = btn.dataset.originalHtml;
+    }
+  }
   
   document.getElementById('history-detail-title').textContent = path;
   const tbody = document.getElementById('history-versions-body');
@@ -1133,9 +1149,9 @@ async function loadFileVersions(path) {
       tr.innerHTML = `
         <td>${new Date(v.ts).toLocaleString()}</td>
         <td>${(v.size / 1024).toFixed(1)} KB</td>
-        <td><button class="btn-link text-xs">Restore</button></td>
+        <td><button class="btn-link text-xs disabled:opacity-50 disabled:cursor-not-allowed">Restore</button></td>
       `;
-      tr.querySelector('button').addEventListener('click', () => restoreVersion(path, v.ts));
+      tr.querySelector('button').addEventListener('click', function() { restoreVersion(path, v.ts, this); });
       tbody.appendChild(tr);
     }
   }
@@ -1146,8 +1162,15 @@ function closeHistoryDetail() {
   document.getElementById('history-detail').classList.add('hidden');
 }
 
-async function restoreVersion(path, ts) {
+async function restoreVersion(path, ts, btn) {
   if (!confirm(`Restore version from ${new Date(ts).toLocaleString()}? The current file will be moved to trash first.`)) return;
+
+  if (btn) {
+    if (!btn.dataset.originalHtml) btn.dataset.originalHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = 'Restoring...';
+  }
+
   const encoded = path.split('/').map(encodeURIComponent).join('/');
   try {
     const resp = await apiFetch(`/api/history/restore-version/${encoded}?ts=${ts}`, { method: 'POST' });
@@ -1160,6 +1183,11 @@ async function restoreVersion(path, ts) {
     loadFileVersions(path);
   } catch (e) {
     showToast('Restore failed.', 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = btn.dataset.originalHtml;
+    }
   }
 }
 
@@ -1207,8 +1235,8 @@ async function loadTrash() {
       <td class="font-mono text-xs">${escapeHtml(f.original_path)}</td>
       <td>${new Date(f.ts).toLocaleString()}</td>
       <td>${(f.size / 1024).toFixed(1)} KB</td>
-      <td><button class="btn-link text-xs">Restore</button></td>`;
-    tr.querySelector('button').addEventListener('click', () => restoreTrash(f.trash_path, f.original_path));
+      <td><button class="btn-link text-xs disabled:opacity-50 disabled:cursor-not-allowed">Restore</button></td>`;
+    tr.querySelector('button').addEventListener('click', function() { restoreTrash(f.trash_path, f.original_path, this); });
     tbody.appendChild(tr);
   }
 
@@ -1216,7 +1244,12 @@ async function loadTrash() {
   container.appendChild(table);
 }
 
-async function restoreTrash(trashPath, originalPath) {
+async function restoreTrash(trashPath, originalPath, btn) {
+  if (btn) {
+    if (!btn.dataset.originalHtml) btn.dataset.originalHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = 'Restoring...';
+  }
   const params = new URLSearchParams({ trash_path: trashPath, original_path: originalPath });
   try {
     const resp = await apiFetch(`/api/history/restore-trash?${params}`, { method: 'POST' });
@@ -1229,6 +1262,11 @@ async function restoreTrash(trashPath, originalPath) {
     loadTrash();
   } catch(e) {
     showToast('Restore failed.', 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = btn.dataset.originalHtml;
+    }
   }
 }
 

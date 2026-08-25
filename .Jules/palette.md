@@ -13,3 +13,6 @@
 ## 2025-02-18 - Caching original HTML in dataset
 **Learning:** When implementing temporary loading states on buttons via JavaScript, caching the original HTML in a local variable can cause the button to become permanently stuck in the loading state if clicked rapidly multiple times, because the subsequent click captures the "loading" HTML as the original.
 **Action:** Cache the original HTML in a dataset attribute (e.g., `data-original-html`) rather than a local variable to prevent the button from becoming permanently stuck in the loading state.
+## 2025-02-18 - Passing context to dynamic button listeners
+**Learning:** When dynamically generating rows (like history or trash items) in JavaScript and attaching event listeners that need to update the triggering button, using a generic arrow function like `() => restoreVersion(path)` loses the reference to the specific button.
+**Action:** Use a standard anonymous function and pass `this` as an argument to the handler: `function() { restoreVersion(path, this); }` so the handler can correctly apply and remove loading states for that specific button.
