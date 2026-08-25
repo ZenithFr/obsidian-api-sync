@@ -124,21 +124,43 @@ def move_to_trash(vault_path: Path, relative_file_path: str) -> None:
 
 def cleanup_trash(trash_dir: Path) -> None:
     """Keep trash items for MAX_VERSION_AGE_DAYS."""
+    import os
     if not trash_dir.exists():
         return
     
     cutoff_ts = int((datetime.now(timezone.utc) - timedelta(days=MAX_VERSION_AGE_DAYS)).timestamp() * 1000)
     
     to_delete = []
-    for p in trash_dir.rglob('*'):
-        try:
-            ts_str, orig_name = p.name.split('_', 1)
-            if orig_name == p.parent.name:
-                ts = int(ts_str.split('-')[0])
-                if ts < cutoff_ts:
-                    to_delete.append(p)
-        except (ValueError, OverflowError, OSError, IndexError):
-            pass
+    for root, dirs, files in os.walk(trash_dir):
+        root_path = Path(root)
+        root_name = root_path.name
+
+        new_dirs = []
+        for d in dirs:
+            try:
+                ts_str, orig_name = d.split('_', 1)
+                if orig_name == root_name:
+                    ts = int(ts_str.split('-')[0])
+                    if ts < cutoff_ts:
+                        to_delete.append(root_path / d)
+                    else:
+                        new_dirs.append(d)
+                    continue
+            except (ValueError, OverflowError, OSError, IndexError):
+                pass
+            new_dirs.append(d)
+
+        dirs[:] = new_dirs
+
+        for f in files:
+            try:
+                ts_str, orig_name = f.split('_', 1)
+                if orig_name == root_name:
+                    ts = int(ts_str.split('-')[0])
+                    if ts < cutoff_ts:
+                        to_delete.append(root_path / f)
+            except (ValueError, OverflowError, OSError, IndexError):
+                pass
             
     for p in to_delete:
         try:
@@ -184,35 +206,60 @@ def list_versions(vault_path: Path, relative_file_path: str) -> list[dict]:
 
 def list_trash(vault_path: Path) -> list[dict]:
     """List all deleted files in the trash."""
+    import os
     trash_dir = _get_trash_dir(vault_path)
     if not trash_dir.exists():
         return []
         
     trashed = []
-    for p in trash_dir.rglob('*'):
-        try:
-            ts_str, orig_name = p.name.split('_', 1)
-            if orig_name == p.parent.name:
-                ts = int(ts_str.split('-')[0])
-                dt = datetime.fromtimestamp(ts / 1000.0, tz=timezone.utc)
-                
-                orig_rel_path = p.parent.relative_to(trash_dir)
-                
-                size = 0
-                if p.is_file():
-                    size = p.stat().st_size
-                elif p.is_dir():
-                    size = sum(f.stat().st_size for f in p.rglob('*') if f.is_file())
-                
-                trashed.append({
-                    "ts": ts,
-                    "date": dt.isoformat(),
-                    "original_path": str(orig_rel_path).replace('\\', '/'),
-                    "trash_path": str(p.relative_to(vault_path)).replace('\\', '/'),
-                    "size": size
-                })
-        except (ValueError, OverflowError, OSError, IndexError):
-            pass
+    for root, dirs, files in os.walk(trash_dir):
+        root_path = Path(root)
+        root_name = root_path.name
+
+        new_dirs = []
+        for d in dirs:
+            try:
+                ts_str, orig_name = d.split('_', 1)
+                if orig_name == root_name:
+                    ts = int(ts_str.split('-')[0])
+                    dt = datetime.fromtimestamp(ts / 1000.0, tz=timezone.utc)
+                    p = root_path / d
+                    orig_rel_path = root_path.relative_to(trash_dir)
+
+                    size = sum(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(p) for f in fs)
+
+                    trashed.append({
+                        "ts": ts,
+                        "date": dt.isoformat(),
+                        "original_path": str(orig_rel_path).replace('\\', '/'),
+                        "trash_path": str(p.relative_to(vault_path)).replace('\\', '/'),
+                        "size": size
+                    })
+                    continue
+            except (ValueError, OverflowError, OSError, IndexError):
+                pass
+            new_dirs.append(d)
+
+        dirs[:] = new_dirs
+
+        for f in files:
+            try:
+                ts_str, orig_name = f.split('_', 1)
+                if orig_name == root_name:
+                    ts = int(ts_str.split('-')[0])
+                    dt = datetime.fromtimestamp(ts / 1000.0, tz=timezone.utc)
+                    p = root_path / f
+                    orig_rel_path = root_path.relative_to(trash_dir)
+
+                    trashed.append({
+                        "ts": ts,
+                        "date": dt.isoformat(),
+                        "original_path": str(orig_rel_path).replace('\\', '/'),
+                        "trash_path": str(p.relative_to(vault_path)).replace('\\', '/'),
+                        "size": p.stat().st_size
+                    })
+            except (ValueError, OverflowError, OSError, IndexError):
+                pass
                 
     trashed.sort(key=lambda x: x["ts"], reverse=True)
     return trashed
