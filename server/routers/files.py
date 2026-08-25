@@ -98,26 +98,30 @@ async def list_files(
             detail=f"Vault directory does not exist: {vault_path}",
         )
 
-    md_files = []
-
-    def _get_files():
+    # ⚡ Bolt: Fast string-based directory traversal without Path overhead
+    def _get_files_str():
         _filtered_files = []
-        for root, dirs, files in os.walk(vault_root):
+        vault_root_str = str(vault_root)
+        for root, dirs, files in os.walk(vault_root_str):
             # Prune hidden directories (like .git, .sync_versions) to speed up traversal
             dirs[:] = [d for d in dirs if not (d.startswith(".") and d != ".obsidian")]
+            if root == vault_root_str:
+                rel_root = ""
+            else:
+                rel_root = root[len(vault_root_str):].lstrip(os.sep).replace("\\", "/") + "/"
             for file in files:
                 if not file.startswith("."):
-                    _filtered_files.append(Path(root) / file)
+                    _filtered_files.append((os.path.join(root, file), rel_root + file))
         return _filtered_files
 
-    filtered_files = await asyncio.to_thread(_get_files)
+    filtered_files = await asyncio.to_thread(_get_files_str)
 
     if include_content:
         total_size = 0
         for f in filtered_files:
             try:
-                total_size += f.stat().st_size
-            except FileNotFoundError:
+                total_size += os.path.getsize(f[0])
+            except OSError:
                 pass
         if total_size > 50 * 1024 * 1024:
             raise HTTPException(
@@ -125,39 +129,45 @@ async def list_files(
                 detail="Vault too large for bulk fetch. Max 50MB allowed.",
             )
 
-    for file in filtered_files:
-        relative = str(file.relative_to(vault_root)).replace("\\", "/")
-        
-        # Don't sync our own token or version/trash folders
-        if relative == ".obsidian/plugins/obsidian-api-sync/data.json":
-            continue
-        if relative.startswith(".sync_versions/") or relative.startswith(".sync_trash/") or relative.startswith(".sync_tmp/"):
-            continue
+    # ⚡ Bolt: Execute all file reading logic in a single thread to avoid asyncio.to_thread overhead per file
+    def _process_files():
+        _md_files = []
+        for full_path, relative in filtered_files:
+            # Don't sync our own token or version/trash folders
+            if relative == ".obsidian/plugins/obsidian-api-sync/data.json":
+                continue
+            if relative.startswith(".sync_versions/") or relative.startswith(".sync_trash/") or relative.startswith(".sync_tmp/"):
+                continue
 
-        if include_content:
-            try:
-                size = file.stat().st_size
-                # Guard against reading enormous files into memory
-                if size > MAX_FILE_SIZE_BYTES:
-                    md_files.append({"path": relative, "content": None, "is_binary": True, "size_bytes": size, "hash": ""})
-                    continue
+            if include_content:
                 try:
-                    content = await asyncio.to_thread(file.read_text, encoding="utf-8")
-                    h = _fnv1a(content)
-                    md_files.append({"path": relative, "content": content, "is_binary": False, "size_bytes": size, "hash": h})
-                except UnicodeDecodeError:
-                    # Binary file
-                    raw_bytes = await asyncio.to_thread(file.read_bytes)
-                    b64_content = base64.b64encode(raw_bytes).decode("ascii")
-                    # Only send content if small, otherwise force client to download separately
-                    if size > settings.MAX_INLINE_BINARY_BYTES:
-                        md_files.append({"path": relative, "content": None, "is_binary": True, "size_bytes": size, "hash": ""})
-                    else:
-                        md_files.append({"path": relative, "content": b64_content, "is_binary": True, "size_bytes": size, "hash": ""})
-            except Exception:
-                pass
-        else:
-            md_files.append(relative)
+                    size = os.path.getsize(full_path)
+                    # Guard against reading enormous files into memory
+                    if size > MAX_FILE_SIZE_BYTES:
+                        _md_files.append({"path": relative, "content": None, "is_binary": True, "size_bytes": size, "hash": ""})
+                        continue
+                    try:
+                        with open(full_path, "r", encoding="utf-8") as f:
+                            content = f.read()
+                        h = _fnv1a(content)
+                        _md_files.append({"path": relative, "content": content, "is_binary": False, "size_bytes": size, "hash": h})
+                    except UnicodeDecodeError:
+                        # Binary file
+                        with open(full_path, "rb") as f:
+                            raw_bytes = f.read()
+                        b64_content = base64.b64encode(raw_bytes).decode("ascii")
+                        # Only send content if small, otherwise force client to download separately
+                        if size > settings.MAX_INLINE_BINARY_BYTES:
+                            _md_files.append({"path": relative, "content": None, "is_binary": True, "size_bytes": size, "hash": ""})
+                        else:
+                            _md_files.append({"path": relative, "content": b64_content, "is_binary": True, "size_bytes": size, "hash": ""})
+                except Exception:
+                    pass
+            else:
+                _md_files.append(relative)
+        return _md_files
+
+    md_files = await asyncio.to_thread(_process_files)
 
     if not include_content:
         md_files.sort()
