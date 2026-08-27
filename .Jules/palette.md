@@ -13,3 +13,7 @@
 ## 2025-02-18 - Caching original HTML in dataset
 **Learning:** When implementing temporary loading states on buttons via JavaScript, caching the original HTML in a local variable can cause the button to become permanently stuck in the loading state if clicked rapidly multiple times, because the subsequent click captures the "loading" HTML as the original.
 **Action:** Cache the original HTML in a dataset attribute (e.g., `data-original-html`) rather than a local variable to prevent the button from becoming permanently stuck in the loading state.
+
+## 2026-08-27 - Prevent Button Target Bubbling Bugs
+**Learning:** When passing elements via inline JS listeners (`e.target`), clicks on child nodes (like SVGs) inside buttons can break functionality if the code expects the button element itself.
+**Action:** Always use `e.currentTarget` in event listeners to ensure the bound element (the button) is reliably passed instead of a potentially nested child.
