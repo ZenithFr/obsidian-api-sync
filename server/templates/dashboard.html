@@ -1135,7 +1135,7 @@ async function loadFileVersions(path) {
         <td>${(v.size / 1024).toFixed(1)} KB</td>
         <td><button class="btn-link text-xs">Restore</button></td>
       `;
-      tr.querySelector('button').addEventListener('click', () => restoreVersion(path, v.ts));
+      tr.querySelector('button').addEventListener('click', (e) => restoreVersion(path, v.ts, e.currentTarget));
       tbody.appendChild(tr);
     }
   }
@@ -1146,20 +1146,40 @@ function closeHistoryDetail() {
   document.getElementById('history-detail').classList.add('hidden');
 }
 
-async function restoreVersion(path, ts) {
+async function restoreVersion(path, ts, btn) {
   if (!confirm(`Restore version from ${new Date(ts).toLocaleString()}? The current file will be moved to trash first.`)) return;
+
+  if (btn) {
+    if (!btn.hasAttribute('data-original-html')) {
+      btn.setAttribute('data-original-html', btn.innerHTML);
+    }
+    btn.disabled = true;
+    btn.classList.add('opacity-50', 'cursor-not-allowed');
+    btn.innerHTML = 'Restoring…';
+  }
+
   const encoded = path.split('/').map(encodeURIComponent).join('/');
   try {
     const resp = await apiFetch(`/api/history/restore-version/${encoded}?ts=${ts}`, { method: 'POST' });
     if (!resp.ok) {
       const err = await resp.json().catch(() => ({}));
       showToast(err.detail || 'Restore failed.', 'error');
+      if (btn) {
+        btn.disabled = false;
+        btn.classList.remove('opacity-50', 'cursor-not-allowed');
+        btn.innerHTML = btn.getAttribute('data-original-html');
+      }
       return;
     }
     showToast('Version restored successfully');
     loadFileVersions(path);
   } catch (e) {
     showToast('Restore failed.', 'error');
+    if (btn) {
+      btn.disabled = false;
+      btn.classList.remove('opacity-50', 'cursor-not-allowed');
+      btn.innerHTML = btn.getAttribute('data-original-html');
+    }
   }
 }
 
@@ -1208,7 +1228,7 @@ async function loadTrash() {
       <td>${new Date(f.ts).toLocaleString()}</td>
       <td>${(f.size / 1024).toFixed(1)} KB</td>
       <td><button class="btn-link text-xs">Restore</button></td>`;
-    tr.querySelector('button').addEventListener('click', () => restoreTrash(f.trash_path, f.original_path));
+    tr.querySelector('button').addEventListener('click', (e) => restoreTrash(f.trash_path, f.original_path, e.currentTarget));
     tbody.appendChild(tr);
   }
 
@@ -1216,19 +1236,38 @@ async function loadTrash() {
   container.appendChild(table);
 }
 
-async function restoreTrash(trashPath, originalPath) {
+async function restoreTrash(trashPath, originalPath, btn) {
+  if (btn) {
+    if (!btn.hasAttribute('data-original-html')) {
+      btn.setAttribute('data-original-html', btn.innerHTML);
+    }
+    btn.disabled = true;
+    btn.classList.add('opacity-50', 'cursor-not-allowed');
+    btn.innerHTML = 'Restoring…';
+  }
+
   const params = new URLSearchParams({ trash_path: trashPath, original_path: originalPath });
   try {
     const resp = await apiFetch(`/api/history/restore-trash?${params}`, { method: 'POST' });
     if (!resp.ok) {
       const err = await resp.json().catch(() => ({}));
       showToast(err.detail || 'Restore failed.', 'error');
+      if (btn) {
+        btn.disabled = false;
+        btn.classList.remove('opacity-50', 'cursor-not-allowed');
+        btn.innerHTML = btn.getAttribute('data-original-html');
+      }
       return;
     }
     showToast(`✅ Restored: ${originalPath}`);
     loadTrash();
   } catch(e) {
     showToast('Restore failed.', 'error');
+    if (btn) {
+      btn.disabled = false;
+      btn.classList.remove('opacity-50', 'cursor-not-allowed');
+      btn.innerHTML = btn.getAttribute('data-original-html');
+    }
   }
 }
 
