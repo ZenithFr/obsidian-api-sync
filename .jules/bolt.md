@@ -8,3 +8,7 @@
 ## 2024-10-24 - Stop using Path.rglob() for backend traversals
 **Learning:** `Path.rglob()` is slow in Python, and worse, it traverses the entire directory tree (including all hidden directories) *before* filtering its output. This causes severe bottlenecks on startup and syncing when directories like `.git` or `.sync_versions` become large.
 **Action:** Use `os.walk()` instead and prune directories in-place (e.g., `dirs[:] = [d for d in dirs if not (d.startswith('.') and d != '.obsidian')]`) to explicitly prevent scanning of hidden directories while preserving essential ones like `.obsidian`.
+
+## 2026-08-29 - Prevent Excessive Thread Spawning in Backend File Operations
+**Learning:** In the FastAPI backend, looping over thousands of files (e.g. during a bulk fetch or smart sync request) and calling `await asyncio.to_thread(...)` on every single file read causes severe performance degradation due to massive thread creation and context-switching overhead.
+**Action:** For operations on many files, extract the entire loop into a synchronous function and execute it exactly once using `await asyncio.to_thread(_my_sync_function)`. This batches the operations into a single thread and drastically improves performance.
