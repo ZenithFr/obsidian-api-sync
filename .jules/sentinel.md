@@ -2,3 +2,7 @@
 **Vulnerability:** The `restore_snapshot` API endpoint in `server/routers/snapshots.py` took a `snapshot_id` directly from the user and concatenated it with the `.sync_snapshots` directory path to form the `snap_path`. This was vulnerable to path traversal (e.g. using `snapshot_id = "../../../../tmp/malicious.zip"`) allowing attackers to read and restore arbitrary ZIP files on the filesystem.
 **Learning:** `Path / snapshot_id` does not sanitize the input path. If `snapshot_id` contains `..` or an absolute path, it can escape the intended directory.
 **Prevention:** Always validate and sanitize user input that forms a file path. Use a robust sanitization function to check that the resolved path is within the expected base directory, or strictly validate the `snapshot_id` format (e.g., matching `^[a-zA-Z0-9_-]+\.zip$`).
+## 2026-08-30 - Prevent Timing Attacks in String Comparisons
+**Vulnerability:** Timing attack vulnerability due to using standard equality operators (`==` or `!=`) for comparing sensitive strings like passwords and CSRF tokens.
+**Learning:** Standard string comparison operators fail early when characters don't match, causing the comparison time to depend on the length of the matching prefix. Attackers can exploit this observable timing discrepancy to guess sensitive values character by character.
+**Prevention:** Always use `secrets.compare_digest()` from Python's `secrets` module to compare sensitive strings. This function compares strings in constant time, regardless of where they differ, effectively mitigating timing attacks.
