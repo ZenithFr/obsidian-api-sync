@@ -13,3 +13,6 @@
 ## 2025-02-18 - Caching original HTML in dataset
 **Learning:** When implementing temporary loading states on buttons via JavaScript, caching the original HTML in a local variable can cause the button to become permanently stuck in the loading state if clicked rapidly multiple times, because the subsequent click captures the "loading" HTML as the original.
 **Action:** Cache the original HTML in a dataset attribute (e.g., `data-original-html`) rather than a local variable to prevent the button from becoming permanently stuck in the loading state.
+## 2025-02-18 - Async Visual Feedback for Restoring Items
+**Learning:** Adding explicit loading states (spinner and "Restoring...") to destructive/important async actions like restoring files from history or trash provides critical immediate visual feedback. Caching `data-original-html` rather than a local variable ensures the button can recover correctly if the user clicks rapidly or encounters an error.
+**Action:** Always wrap async actions with disabled states and visual spinners, and ensure `dataset.originalHtml` is checked/set dynamically to avoid caching the spinner state on quick double-clicks.
