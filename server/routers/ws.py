@@ -258,20 +258,20 @@ async def websocket_sync(websocket: WebSocket, token: str = "") -> None:
 
                     # Server-only files → client should pull
                     try:
-                        for root, dirs, files in os.walk(vault_root):
+                        vault_str = str(vault_root)
+                        for root, dirs, files in os.walk(vault_str):
                             # Prune hidden directories in-place to avoid scanning them
                             dirs[:] = [d for d in dirs if not (d.startswith(".") and d != ".obsidian")]
                             for file in files:
                                 if file.startswith("."):
                                     continue
 
-                                full_path = Path(root) / file
+                                full_path = os.path.join(root, file)
                                 try:
-                                    rel_parts = full_path.relative_to(vault_root).parts
+                                    rel = os.path.relpath(full_path, vault_str).replace("\\", "/")
                                 except ValueError:
                                     continue
 
-                                rel = "/".join(rel_parts)
                                 if rel not in client_path_set and rel not in pull_paths:
                                     pull_paths.append(rel)
                     except Exception as scan_err:

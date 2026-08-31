@@ -113,7 +113,8 @@ async def lifespan(app: FastAPI):
 
     # Count md files efficiently
     md_count = 0
-    for root, dirs, files in os.walk(vault_root):
+    vault_str = str(vault_root)
+    for root, dirs, files in os.walk(vault_str):
         dirs[:] = [d for d in dirs if not (d.startswith(".") and d != ".obsidian")]
         md_count += sum(1 for f in files if f.endswith(".md") and not f.startswith("."))
 
@@ -402,13 +403,14 @@ async def api_vault_stats(request: Request) -> JSONResponse:
         )
 
     md_files = []
-    for root, dirs, files in os.walk(vault_root):
+    vault_str = str(vault_root)
+    for root, dirs, files in os.walk(vault_str):
         # Prune hidden directories (like .git, .sync_versions) to speed up traversal
         dirs[:] = [d for d in dirs if not (d.startswith(".") and d != ".obsidian")]
         for file in files:
             if file.endswith(".md") and not file.startswith("."):
-                full_path = Path(root) / file
-                relative = str(full_path.relative_to(vault_root)).replace("\\", "/")
+                full_path = os.path.join(root, file)
+                relative = os.path.relpath(full_path, vault_str).replace("\\", "/")
                 md_files.append(relative)
     
     md_files.sort()
