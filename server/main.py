@@ -206,7 +206,7 @@ def _require_dashboard_auth(request: Request) -> None:
 
 def _check_csrf(request_csrf: str | None, session_csrf: str | None) -> None:
     """Validate CSRF token double-submit."""
-    if not request_csrf or not session_csrf or request_csrf != session_csrf:
+    if not request_csrf or not session_csrf or not secrets.compare_digest(request_csrf, session_csrf):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="CSRF token mismatch. Please reload the page and try again.",
@@ -239,7 +239,7 @@ async def dashboard_login_submit(request: Request) -> Response:
     form = await request.form()
     password: str = form.get("password", "")  # type: ignore[assignment]
 
-    if password == settings.ADMIN_PASSWORD:
+    if secrets.compare_digest(password, settings.ADMIN_PASSWORD):
         request.session["authenticated"] = True
         # Create CSRF token on login
         request.session["csrf_token"] = secrets.token_hex(16)
