@@ -485,7 +485,7 @@
               <td class="font-mono text-muted text-xs">{{ tok.token_prefix }}...</td>
               <td class="text-muted">{{ tok.created }}</td>
               <td class="text-muted">{{ tok.last_used or 'Never' }}</td>
-              <td class="text-right"><button onclick="revokeToken({{ tok.id }}, this)" class="btn-danger">Revoke</button></td>
+              <td class="text-right"><button onclick="revokeToken({{ tok.id }}, this)" class="btn-danger disabled:opacity-50 disabled:cursor-not-allowed">Revoke</button></td>
             </tr>
             {% else %}
             <tr id="empty-tokens-row">
@@ -870,7 +870,7 @@ function renderTokenTable(tokens) {
       <td class="font-mono text-muted text-xs">${escapeHtml(tok.token_prefix || '????????')}••••••••••••</td>
       <td class="text-muted">${tok.created}</td>
       <td class="text-muted">${tok.last_used || 'Never'}</td>
-      <td class="text-right"><button onclick="revokeToken(${tok.id}, this)" class="btn-danger">Revoke</button></td>
+      <td class="text-right"><button onclick="revokeToken(${tok.id}, this)" class="btn-danger disabled:opacity-50 disabled:cursor-not-allowed">Revoke</button></td>
     </tr>
   `).join('');
 }
@@ -929,6 +929,7 @@ async function revokeToken(id, btn) {
     await loadTokens();
   } catch (err) {
     showToast(err.message, 'error');
+  } finally {
     btn.disabled = false;
     btn.innerHTML = btn.dataset.originalHtml;
   }
@@ -1108,16 +1109,23 @@ async function loadHistory() {
     const safeDisplay = escapeHtml(filePath);
     row.innerHTML = `
       <span class="text-sm font-mono text-muted">${safeDisplay}</span>
-      <button class="btn-secondary text-xs !h-8 !px-3">Versions</button>
+      <button class="btn-secondary text-xs !h-8 !px-3 disabled:opacity-50 disabled:cursor-not-allowed">Versions</button>
     `;
-    row.querySelector('button').addEventListener('click', () => loadFileVersions(filePath));
+    row.querySelector('button').addEventListener('click', (e) => loadFileVersions(filePath, e.currentTarget));
     container.appendChild(row);
   }
 }
 
-async function loadFileVersions(path) {
-  const encoded = path.split('/').map(encodeURIComponent).join('/');
-  const resp = await apiFetch(`/api/history/versions/${encoded}`);
+async function loadFileVersions(path, btn) {
+  if (btn) {
+    if (!btn.dataset.originalHtml) btn.dataset.originalHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = `<span class="btn-text">Loading...</span>`;
+  }
+
+  try {
+    const encoded = path.split('/').map(encodeURIComponent).join('/');
+    const resp = await apiFetch(`/api/history/versions/${encoded}`);
   const data = await resp.json();
   const versions = data.versions || [];
   
@@ -1133,21 +1141,34 @@ async function loadFileVersions(path) {
       tr.innerHTML = `
         <td>${new Date(v.ts).toLocaleString()}</td>
         <td>${(v.size / 1024).toFixed(1)} KB</td>
-        <td><button class="btn-link text-xs">Restore</button></td>
+        <td><button class="btn-link text-xs disabled:opacity-50 disabled:cursor-not-allowed">Restore</button></td>
       `;
-      tr.querySelector('button').addEventListener('click', () => restoreVersion(path, v.ts));
+      tr.querySelector('button').addEventListener('click', (e) => restoreVersion(path, v.ts, e.currentTarget));
       tbody.appendChild(tr);
     }
   }
   document.getElementById('history-detail').classList.remove('hidden');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = btn.dataset.originalHtml;
+    }
+  }
 }
 
 function closeHistoryDetail() {
   document.getElementById('history-detail').classList.add('hidden');
 }
 
-async function restoreVersion(path, ts) {
+async function restoreVersion(path, ts, btn) {
   if (!confirm(`Restore version from ${new Date(ts).toLocaleString()}? The current file will be moved to trash first.`)) return;
+
+  if (btn) {
+    if (!btn.dataset.originalHtml) btn.dataset.originalHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = `<span class="btn-text">Restoring...</span>`;
+  }
+
   const encoded = path.split('/').map(encodeURIComponent).join('/');
   try {
     const resp = await apiFetch(`/api/history/restore-version/${encoded}?ts=${ts}`, { method: 'POST' });
@@ -1160,6 +1181,11 @@ async function restoreVersion(path, ts) {
     loadFileVersions(path);
   } catch (e) {
     showToast('Restore failed.', 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = btn.dataset.originalHtml;
+    }
   }
 }
 
@@ -1207,8 +1233,8 @@ async function loadTrash() {
       <td class="font-mono text-xs">${escapeHtml(f.original_path)}</td>
       <td>${new Date(f.ts).toLocaleString()}</td>
       <td>${(f.size / 1024).toFixed(1)} KB</td>
-      <td><button class="btn-link text-xs">Restore</button></td>`;
-    tr.querySelector('button').addEventListener('click', () => restoreTrash(f.trash_path, f.original_path));
+      <td><button class="btn-link text-xs disabled:opacity-50 disabled:cursor-not-allowed">Restore</button></td>`;
+    tr.querySelector('button').addEventListener('click', (e) => restoreTrash(f.trash_path, f.original_path, e.currentTarget));
     tbody.appendChild(tr);
   }
 
@@ -1216,7 +1242,13 @@ async function loadTrash() {
   container.appendChild(table);
 }
 
-async function restoreTrash(trashPath, originalPath) {
+async function restoreTrash(trashPath, originalPath, btn) {
+  if (btn) {
+    if (!btn.dataset.originalHtml) btn.dataset.originalHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = `<span class="btn-text">Restoring...</span>`;
+  }
+
   const params = new URLSearchParams({ trash_path: trashPath, original_path: originalPath });
   try {
     const resp = await apiFetch(`/api/history/restore-trash?${params}`, { method: 'POST' });
@@ -1229,6 +1261,11 @@ async function restoreTrash(trashPath, originalPath) {
     loadTrash();
   } catch(e) {
     showToast('Restore failed.', 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = btn.dataset.originalHtml;
+    }
   }
 }
 

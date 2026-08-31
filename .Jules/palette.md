@@ -13,3 +13,6 @@
 ## 2025-02-18 - Caching original HTML in dataset
 **Learning:** When implementing temporary loading states on buttons via JavaScript, caching the original HTML in a local variable can cause the button to become permanently stuck in the loading state if clicked rapidly multiple times, because the subsequent click captures the "loading" HTML as the original.
 **Action:** Cache the original HTML in a dataset attribute (e.g., `data-original-html`) rather than a local variable to prevent the button from becoming permanently stuck in the loading state.
+## 2024-11-20 - Unreliable state matching on detached DOM elements
+**Learning:** During asynchronous functions that completely re-render entire components (like the token table in the dashboard), storing the clicked button state and modifying it in a `finally` block can result in operating on detached DOM nodes.
+**Action:** When implementing loading states for UI actions that trigger full component re-renders (like `revokeToken`), verify if the component replaces its own HTML nodes. While setting `btn.disabled = false` on a detached node doesn't crash, it is a memory and logic anti-pattern.
