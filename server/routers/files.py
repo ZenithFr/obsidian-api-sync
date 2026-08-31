@@ -102,12 +102,13 @@ async def list_files(
 
     def _get_files():
         _filtered_files = []
-        for root, dirs, files in os.walk(vault_root):
+        vault_str = str(vault_root)
+        for root, dirs, files in os.walk(vault_str):
             # Prune hidden directories (like .git, .sync_versions) to speed up traversal
             dirs[:] = [d for d in dirs if not (d.startswith(".") and d != ".obsidian")]
             for file in files:
                 if not file.startswith("."):
-                    _filtered_files.append(Path(root) / file)
+                    _filtered_files.append(Path(os.path.join(root, file)))
         return _filtered_files
 
     filtered_files = await asyncio.to_thread(_get_files)

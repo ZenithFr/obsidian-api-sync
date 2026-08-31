@@ -49,7 +49,8 @@ def _create_snapshot(vault_path: Path, is_pre_restore: bool = False) -> str:
     
     # Create ZIP
     with zipfile.ZipFile(snap_path, 'w', zipfile.ZIP_DEFLATED) as zf:
-        for root, dirs, files in os.walk(vault_path):
+        vault_str = str(vault_path)
+        for root, dirs, files in os.walk(vault_str):
             # Ignore sync folders and git
             dirs[:] = [d for d in dirs if d.startswith('.sync_') or d == '.git' or d == '.obsidian']
             # Wait, if I do dirs[:] = [...], I'm KEEPING the ignored ones, which is wrong.
@@ -57,11 +58,11 @@ def _create_snapshot(vault_path: Path, is_pre_restore: bool = False) -> str:
             dirs[:] = [d for d in dirs if not d.startswith('.sync_') and d != '.git']
             
             for file in files:
-                file_path = Path(root) / file
-                rel_path = file_path.relative_to(vault_path)
+                file_path = os.path.join(root, file)
+                rel_path = os.path.relpath(file_path, vault_str).replace("\\", "/")
                 
                 # Ignore plugin data
-                if rel_path.as_posix() == ".obsidian/plugins/obsidian-api-sync/data.json":
+                if rel_path == ".obsidian/plugins/obsidian-api-sync/data.json":
                     continue
                 
                 zf.write(file_path, arcname=rel_path)
@@ -133,28 +134,30 @@ async def restore_snapshot(snapshot_id: str, token_data: dict = Depends(get_curr
         # 2. Wipe vault (excluding .sync_ folders and our own plugin data)
         def _wipe_and_restore():
             dirs_to_check = []
-            for root, dirs, files in os.walk(vault_path, topdown=True):
+            vault_str = str(vault_path)
+            for root, dirs, files in os.walk(vault_str, topdown=True):
                 # Filter dirs to not descend into ignored ones during wipe
                 dirs[:] = [d for d in dirs if not (d.startswith('.sync_') or d == '.git')]
                         
                 for file in files:
-                    file_path = Path(root) / file
-                    if file_path.relative_to(vault_path).as_posix() == ".obsidian/plugins/obsidian-api-sync/data.json":
+                    file_path = os.path.join(root, file)
+                    rel = os.path.relpath(file_path, vault_str).replace("\\", "/")
+                    if rel == ".obsidian/plugins/obsidian-api-sync/data.json":
                         continue
                     try:
-                        file_path.unlink()
+                        os.unlink(file_path)
                     except OSError:
                         pass
                 
-                dirs_to_check.append(Path(root))
+                dirs_to_check.append(root)
                         
             # Also remove empty directories bottom-up
             for dir_path in reversed(dirs_to_check):
-                if dir_path == vault_path:
+                if dir_path == vault_str:
                     continue
                 try:
-                    if not any(dir_path.iterdir()):
-                        dir_path.rmdir()
+                    if not os.listdir(dir_path):
+                        os.rmdir(dir_path)
                 except OSError:
                     pass
                         
