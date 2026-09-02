@@ -348,13 +348,13 @@
 
 <!-- ── Tab Bar ────────────────────────────────────────────────── -->
 <div class="max-w-7xl mx-auto px-6 lg:px-10 pt-6 relative z-10 border-b border-border/40 mb-8">
-  <div class="relative flex gap-6 sm:gap-8" id="tab-bar">
-    <button onclick="switchTab('vault')"   id="tab-vault"   class="tab-btn active">Vault</button>
-    <button onclick="switchTab('tokens')"  id="tab-tokens"  class="tab-btn">Tokens</button>
-    <button onclick="switchTab('connect')" id="tab-connect" class="tab-btn">Connect</button>
-    <button onclick="switchTab('audit')"   id="tab-audit"   class="tab-btn">Audit Log</button>
-    <button onclick="switchTab('history')" id="tab-history" class="tab-btn">History</button>
-    <button onclick="switchTab('trash')"   id="tab-trash"   class="tab-btn">Trash</button>
+  <div class="relative flex gap-6 sm:gap-8" id="tab-bar" role="tablist" aria-label="Dashboard Tabs">
+    <button onclick="switchTab('vault')"   id="tab-vault"   class="tab-btn active" role="tab" aria-selected="true" aria-controls="panel-vault">Vault</button>
+    <button onclick="switchTab('tokens')"  id="tab-tokens"  class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-tokens">Tokens</button>
+    <button onclick="switchTab('connect')" id="tab-connect" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-connect">Connect</button>
+    <button onclick="switchTab('audit')"   id="tab-audit"   class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-audit">Audit Log</button>
+    <button onclick="switchTab('history')" id="tab-history" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-history">History</button>
+    <button onclick="switchTab('trash')"   id="tab-trash"   class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-trash">Trash</button>
     <!-- Animated sliding indicator -->
     <div id="tab-indicator" class="absolute bottom-0 h-[2px] rounded-full bg-primary"></div>
   </div>
@@ -364,7 +364,7 @@
 <main class="max-w-7xl mx-auto px-6 lg:px-10 pb-20 relative z-10">
 
   <!-- ════════════════ TAB: VAULT ════════════════ -->
-  <div id="panel-vault" class="tab-panel stagger">
+  <div id="panel-vault" class="tab-panel stagger" role="tabpanel" aria-labelledby="tab-vault" tabindex="0">
 
     <div class="card flex flex-col gap-5">
       <div class="flex items-start justify-between gap-4">
@@ -385,17 +385,17 @@
       </div>
 
       <!-- Update path form -->
-      <div class="flex flex-col sm:flex-row gap-3 items-end">
+      <form class="flex flex-col sm:flex-row gap-3 items-end" onsubmit="event.preventDefault(); updateVaultPath();">
         <div class="flex-1 w-full space-y-1.5">
           <label for="vault-path-input" class="block text-xs font-medium text-muted">Update Path</label>
           <input id="vault-path-input" type="text" placeholder="/absolute/path/to/vault"
                  class="input w-full font-mono text-xs"
                  oninput="const btn = document.getElementById('save-vault-btn'); if(this.value.trim()){btn.disabled=false; btn.removeAttribute('title');}else{btn.disabled=true; btn.setAttribute('title', 'Path must be changed before saving');}" />
         </div>
-        <button id="save-vault-btn" onclick="updateVaultPath()" class="btn-secondary sm:w-auto w-full btn-shimmer disabled:opacity-50 disabled:cursor-not-allowed" disabled title="Path must be changed before saving">
+        <button type="submit" id="save-vault-btn" class="btn-secondary sm:w-auto w-full btn-shimmer disabled:opacity-50 disabled:cursor-not-allowed" disabled title="Path must be changed before saving">
           Save Changes
         </button>
-      </div>
+      </form>
     </div>
 
     <!-- Vault Stats -->
@@ -414,7 +414,7 @@
   </div>
 
   <!-- ════════════════ TAB: TOKENS ════════════════ -->
-  <div id="panel-tokens" class="tab-panel hidden stagger">
+  <div id="panel-tokens" class="tab-panel hidden stagger" role="tabpanel" aria-labelledby="tab-tokens" tabindex="0">
 
     <!-- Generate Token -->
     <div class="card flex flex-col gap-5">
@@ -423,16 +423,16 @@
         <p class="text-sm text-muted mt-1">Create a new Bearer token for a client or AI agent.</p>
       </div>
 
-      <div class="flex flex-col sm:flex-row gap-3">
+      <form class="flex flex-col sm:flex-row gap-3" onsubmit="event.preventDefault(); generateToken();">
         <label for="token-label-input" class="sr-only">Token Label</label>
         <input id="token-label-input" type="text"
                placeholder="Token Label (e.g. 'MacBook Pro' or 'Hermes AI')"
                class="input flex-1" />
-        <button id="generate-token-btn" onclick="generateToken()" class="btn-primary btn-shimmer disabled:opacity-50 disabled:cursor-not-allowed">
+        <button type="submit" id="generate-token-btn" class="btn-primary btn-shimmer disabled:opacity-50 disabled:cursor-not-allowed">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
           <span class="btn-text">Generate</span>
         </button>
-      </div>
+      </form>
 
       <!-- New token reveal box -->
       <div id="new-token-box" class="hidden">
@@ -499,7 +499,7 @@
   </div>
 
   <!-- ════════════════ TAB: CONNECT ════════════════ -->
-  <div id="panel-connect" class="tab-panel hidden stagger">
+  <div id="panel-connect" class="tab-panel hidden stagger" role="tabpanel" aria-labelledby="tab-connect" tabindex="0">
 
     <div class="card flex flex-col gap-5">
       <div>
@@ -566,7 +566,7 @@
   </div>
 
   <!-- ════════════════ TAB: AUDIT LOG ════════════════ -->
-  <div id="panel-audit" class="tab-panel hidden stagger">
+  <div id="panel-audit" class="tab-panel hidden stagger" role="tabpanel" aria-labelledby="tab-audit" tabindex="0">
     <div class="card !p-0 overflow-hidden">
       <div class="p-5 border-b border-border/50 flex items-center justify-between flex-wrap gap-3">
         <div>
@@ -606,7 +606,7 @@
   </div>
 
   <!-- ════════════════ TAB: HISTORY ════════════════ -->
-  <div id="panel-history" class="tab-panel hidden stagger">
+  <div id="panel-history" class="tab-panel hidden stagger" role="tabpanel" aria-labelledby="tab-history" tabindex="0">
     <div class="card">
       <div class="flex items-center justify-between mb-4">
         <div>
@@ -635,7 +635,7 @@
   </div>
 
   <!-- ════════════════ TAB: TRASH ════════════════ -->
-  <div id="panel-trash" class="tab-panel hidden stagger">
+  <div id="panel-trash" class="tab-panel hidden stagger" role="tabpanel" aria-labelledby="tab-trash" tabindex="0">
     <div class="card">
       <div class="flex items-center justify-between mb-4">
         <div>
@@ -739,8 +739,10 @@ function switchTab(name) {
   TAB_IDS.forEach(id => {
     const panel = document.getElementById(`panel-${id}`);
     const tabBtn = document.getElementById(`tab-${id}`);
+
     if (id === name) {
       panel.classList.remove('hidden');
+      tabBtn.setAttribute('aria-selected', 'true');
       // Re-trigger stagger animation
       panel.style.animation = 'none';
       panel.offsetHeight; // reflow
@@ -753,6 +755,7 @@ function switchTab(name) {
       });
     } else {
       panel.classList.add('hidden');
+      tabBtn.setAttribute('aria-selected', 'false');
     }
     tabBtn.classList.toggle('active', id === name);
   });

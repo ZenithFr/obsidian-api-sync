@@ -83,11 +83,17 @@
     .tree-item .item-actions {
       display:none; gap:3px; flex-shrink:0;
     }
-    .tree-item:hover .item-actions { display:flex; }
+    .tree-item:hover .item-actions,
+    .tree-item:focus-within .item-actions { display:flex; }
     .tree-item .action-btn {
       padding:2px 4px; border-radius:3px; opacity:0.5; transition:opacity .1s;
       background:transparent; border:none; cursor:pointer; color:inherit;
       font-size:11px; line-height:1;
+    }
+    .tree-item .action-btn:focus-visible {
+      outline: none;
+      box-shadow: 0 0 0 2px rgba(167,139,250,0.8);
+      opacity: 1;
     }
     .tree-item .action-btn:hover { opacity:1; background:rgba(255,255,255,0.08); }
 
