@@ -3,6 +3,7 @@ import time
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+import os
 
 # Max versions per file
 MAX_VERSIONS = 20
@@ -130,15 +131,21 @@ def cleanup_trash(trash_dir: Path) -> None:
     cutoff_ts = int((datetime.now(timezone.utc) - timedelta(days=MAX_VERSION_AGE_DAYS)).timestamp() * 1000)
     
     to_delete = []
-    for p in trash_dir.rglob('*'):
-        try:
-            ts_str, orig_name = p.name.split('_', 1)
-            if orig_name == p.parent.name:
-                ts = int(ts_str.split('-')[0])
-                if ts < cutoff_ts:
-                    to_delete.append(p)
-        except (ValueError, OverflowError, OSError, IndexError):
-            pass
+    for root, dirs, files in os.walk(trash_dir):
+        # We need to examine both files and directories in the trash
+        for name in files + dirs:
+            p = Path(root) / name
+            try:
+                ts_str, orig_name = p.name.split('_', 1)
+                if orig_name == p.parent.name:
+                    ts = int(ts_str.split('-')[0])
+                    if ts < cutoff_ts:
+                        to_delete.append(p)
+                    # Don't recurse into matched trashed directories since we delete the whole thing
+                    if name in dirs:
+                        dirs.remove(name)
+            except (ValueError, OverflowError, OSError, IndexError):
+                pass
             
     for p in to_delete:
         try:
@@ -189,30 +196,41 @@ def list_trash(vault_path: Path) -> list[dict]:
         return []
         
     trashed = []
-    for p in trash_dir.rglob('*'):
-        try:
-            ts_str, orig_name = p.name.split('_', 1)
-            if orig_name == p.parent.name:
-                ts = int(ts_str.split('-')[0])
-                dt = datetime.fromtimestamp(ts / 1000.0, tz=timezone.utc)
-                
-                orig_rel_path = p.parent.relative_to(trash_dir)
-                
-                size = 0
-                if p.is_file():
-                    size = p.stat().st_size
-                elif p.is_dir():
-                    size = sum(f.stat().st_size for f in p.rglob('*') if f.is_file())
-                
-                trashed.append({
-                    "ts": ts,
-                    "date": dt.isoformat(),
-                    "original_path": str(orig_rel_path).replace('\\', '/'),
-                    "trash_path": str(p.relative_to(vault_path)).replace('\\', '/'),
-                    "size": size
-                })
-        except (ValueError, OverflowError, OSError, IndexError):
-            pass
+    for root, dirs, files in os.walk(trash_dir):
+        for name in files + dirs:
+            p = Path(root) / name
+            try:
+                ts_str, orig_name = p.name.split('_', 1)
+                if orig_name == p.parent.name:
+                    ts = int(ts_str.split('-')[0])
+                    dt = datetime.fromtimestamp(ts / 1000.0, tz=timezone.utc)
+
+                    orig_rel_path = p.parent.relative_to(trash_dir)
+
+                    size = 0
+                    if p.is_file():
+                        size = p.stat().st_size
+                    elif p.is_dir():
+                        size = 0
+                        for d_root, _, d_files in os.walk(p):
+                            for d_name in d_files:
+                                d_file = Path(d_root) / d_name
+                                if d_file.is_file():
+                                    size += d_file.stat().st_size
+
+                    trashed.append({
+                        "ts": ts,
+                        "date": dt.isoformat(),
+                        "original_path": str(orig_rel_path).replace('\\', '/'),
+                        "trash_path": str(p.relative_to(vault_path)).replace('\\', '/'),
+                        "size": size
+                    })
+
+                    # Prevent redundant recursion into a matched trash folder
+                    if name in dirs:
+                        dirs.remove(name)
+            except (ValueError, OverflowError, OSError, IndexError):
+                pass
                 
     trashed.sort(key=lambda x: x["ts"], reverse=True)
     return trashed
