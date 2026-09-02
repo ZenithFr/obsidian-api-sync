@@ -125,39 +125,44 @@ async def list_files(
                 detail="Vault too large for bulk fetch. Max 50MB allowed.",
             )
 
-    for file in filtered_files:
-        relative = str(file.relative_to(vault_root)).replace("\\", "/")
-        
-        # Don't sync our own token or version/trash folders
-        if relative == ".obsidian/plugins/obsidian-api-sync/data.json":
-            continue
-        if relative.startswith(".sync_versions/") or relative.startswith(".sync_trash/") or relative.startswith(".sync_tmp/"):
-            continue
+    def _process_files():
+        _md_files = []
+        for file in filtered_files:
+            relative = str(file.relative_to(vault_root)).replace("\\", "/")
 
-        if include_content:
-            try:
-                size = file.stat().st_size
-                # Guard against reading enormous files into memory
-                if size > MAX_FILE_SIZE_BYTES:
-                    md_files.append({"path": relative, "content": None, "is_binary": True, "size_bytes": size, "hash": ""})
-                    continue
+            # Don't sync our own token or version/trash folders
+            if relative == ".obsidian/plugins/obsidian-api-sync/data.json":
+                continue
+            if relative.startswith(".sync_versions/") or relative.startswith(".sync_trash/") or relative.startswith(".sync_tmp/"):
+                continue
+
+            if include_content:
                 try:
-                    content = await asyncio.to_thread(file.read_text, encoding="utf-8")
-                    h = _fnv1a(content)
-                    md_files.append({"path": relative, "content": content, "is_binary": False, "size_bytes": size, "hash": h})
-                except UnicodeDecodeError:
-                    # Binary file
-                    raw_bytes = await asyncio.to_thread(file.read_bytes)
-                    b64_content = base64.b64encode(raw_bytes).decode("ascii")
-                    # Only send content if small, otherwise force client to download separately
-                    if size > settings.MAX_INLINE_BINARY_BYTES:
-                        md_files.append({"path": relative, "content": None, "is_binary": True, "size_bytes": size, "hash": ""})
-                    else:
-                        md_files.append({"path": relative, "content": b64_content, "is_binary": True, "size_bytes": size, "hash": ""})
-            except Exception:
-                pass
-        else:
-            md_files.append(relative)
+                    size = file.stat().st_size
+                    # Guard against reading enormous files into memory
+                    if size > MAX_FILE_SIZE_BYTES:
+                        _md_files.append({"path": relative, "content": None, "is_binary": True, "size_bytes": size, "hash": ""})
+                        continue
+                    try:
+                        content = file.read_text(encoding="utf-8")
+                        h = _fnv1a(content)
+                        _md_files.append({"path": relative, "content": content, "is_binary": False, "size_bytes": size, "hash": h})
+                    except UnicodeDecodeError:
+                        # Binary file
+                        raw_bytes = file.read_bytes()
+                        b64_content = base64.b64encode(raw_bytes).decode("ascii")
+                        # Only send content if small, otherwise force client to download separately
+                        if size > settings.MAX_INLINE_BINARY_BYTES:
+                            _md_files.append({"path": relative, "content": None, "is_binary": True, "size_bytes": size, "hash": ""})
+                        else:
+                            _md_files.append({"path": relative, "content": b64_content, "is_binary": True, "size_bytes": size, "hash": ""})
+                except Exception:
+                    pass
+            else:
+                _md_files.append(relative)
+        return _md_files
+
+    md_files = await asyncio.to_thread(_process_files)
 
     if not include_content:
         md_files.sort()

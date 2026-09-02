@@ -8,3 +8,7 @@
 ## 2024-10-24 - Stop using Path.rglob() for backend traversals
 **Learning:** `Path.rglob()` is slow in Python, and worse, it traverses the entire directory tree (including all hidden directories) *before* filtering its output. This causes severe bottlenecks on startup and syncing when directories like `.git` or `.sync_versions` become large.
 **Action:** Use `os.walk()` instead and prune directories in-place (e.g., `dirs[:] = [d for d in dirs if not (d.startswith('.') and d != '.obsidian')]`) to explicitly prevent scanning of hidden directories while preserving essential ones like `.obsidian`.
+
+## 2024-11-20 - Exception bubbling across asyncio.to_thread boundaries
+**Learning:** `HTTPException`s raised inside a synchronous function running in `asyncio.to_thread` will automatically bubble up and be correctly handled by FastAPI without needing manual re-raising or try-except blocks. This simplifies batched thread offloads significantly.
+**Action:** When batching operations into `asyncio.to_thread`, allow FastAPI exceptions to raise natively instead of wrapping them.
