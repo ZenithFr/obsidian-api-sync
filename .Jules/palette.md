@@ -13,3 +13,7 @@
 ## 2025-02-18 - Caching original HTML in dataset
 **Learning:** When implementing temporary loading states on buttons via JavaScript, caching the original HTML in a local variable can cause the button to become permanently stuck in the loading state if clicked rapidly multiple times, because the subsequent click captures the "loading" HTML as the original.
 **Action:** Cache the original HTML in a dataset attribute (e.g., `data-original-html`) rather than a local variable to prevent the button from becoming permanently stuck in the loading state.
+
+## 2026-09-03 - ARIA Semantics for Custom Tabs
+**Learning:** Screen readers cannot interpret a series of div elements and buttons as an interactive tabbed interface on their own. The custom tab bar in the dashboard was missing required standard semantic attributes.
+**Action:** Custom tab interfaces must implement complete ARIA tab semantics, including role='tablist' on the container, role='tab', aria-controls, and aria-selected on the tab buttons, and role='tabpanel' with aria-labelledby on the content panes.
