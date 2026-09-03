@@ -8,3 +8,6 @@
 ## 2024-10-24 - Stop using Path.rglob() for backend traversals
 **Learning:** `Path.rglob()` is slow in Python, and worse, it traverses the entire directory tree (including all hidden directories) *before* filtering its output. This causes severe bottlenecks on startup and syncing when directories like `.git` or `.sync_versions` become large.
 **Action:** Use `os.walk()` instead and prune directories in-place (e.g., `dirs[:] = [d for d in dirs if not (d.startswith('.') and d != '.obsidian')]`) to explicitly prevent scanning of hidden directories while preserving essential ones like `.obsidian`.
+## 2024-11-20 - [Optimize asyncio.to_thread in loops]
+**Learning:** Calling `asyncio.to_thread` for each item inside a loop creates significant context-switching overhead in Python. It is much more efficient to extract the loop into a synchronous helper function and execute it once via `asyncio.to_thread` to batch the operations.
+**Action:** When optimizing async code, always look for loops containing `asyncio.to_thread` calls and refactor them to batch the operations instead.
