@@ -200,61 +200,66 @@ async def websocket_sync(websocket: WebSocket, token: str = "") -> None:
                     ok_paths: list[str] = []
                     client_path_set: set[str] = set()
 
-                    for entry in client_files:
-                        p = entry.get("path", "")
-                        if not p:
-                            continue
-                        client_mtime_ms: int = int(entry.get("client_mtime_ms", 0))
-                        client_hash: str = entry.get("hash", "")
-                        client_path_set.add(p)
+                    # Optimize: Process all files in a single background thread to eliminate
+                    # per-file context-switching overhead and avoid blocking the main event loop.
+                    def _process_entries():
+                        for entry in client_files:
+                            p = entry.get("path", "")
+                            if not p:
+                                continue
+                            client_mtime_ms: int = int(entry.get("client_mtime_ms", 0))
+                            client_hash: str = entry.get("hash", "")
+                            client_path_set.add(p)
 
-                        try:
-                            target = _sanitize_path(vault_path, p)
-                        except ValueError:
-                            continue
-
-                        if not target.exists() or not target.is_file():
-                            push_paths.append(p)
-                            continue
-
-                        server_mtime_ms = int(target.stat().st_mtime * 1000)
-                        ledger_entry = ledger.get(p)
-
-                        if ledger_entry is None:
-                            # Never synced — compare hash
                             try:
-                                cur = await asyncio.to_thread(target.read_text, encoding="utf-8", errors="replace")
-                                if client_hash and client_hash == _fnv1a(cur):
-                                    ok_paths.append(p)
-                                else:
-                                    try:
-                                        await asyncio.to_thread(target.read_text, encoding="utf-8")
-                                        conflict_entries.append({"path": p, "server_mtime_ms": server_mtime_ms})
-                                    except UnicodeDecodeError:
-                                        pull_paths.append(p)
-                            except Exception:
-                                pull_paths.append(p)
-                            continue
+                                target = _sanitize_path(vault_path, p)
+                            except ValueError:
+                                continue
 
-                        client_changed = client_mtime_ms > ledger_entry["synced_at_ms"]
-                        server_changed = server_mtime_ms > ledger_entry["server_mtime_ms"]
+                            if not target.exists() or not target.is_file():
+                                push_paths.append(p)
+                                continue
 
-                        if not client_changed and not server_changed:
-                            ok_paths.append(p)
-                        elif client_changed and not server_changed:
-                            push_paths.append(p)
-                        elif server_changed and not client_changed:
-                            pull_paths.append(p)
-                        else:
-                            is_bin = False
-                            try:
-                                await asyncio.to_thread(target.read_text, encoding="utf-8")
-                            except UnicodeDecodeError:
-                                is_bin = True
-                            if is_bin:
+                            server_mtime_ms = int(target.stat().st_mtime * 1000)
+                            ledger_entry = ledger.get(p)
+
+                            if ledger_entry is None:
+                                # Never synced — compare hash
+                                try:
+                                    cur = target.read_text(encoding="utf-8", errors="replace")
+                                    if client_hash and client_hash == _fnv1a(cur):
+                                        ok_paths.append(p)
+                                    else:
+                                        try:
+                                            target.read_text(encoding="utf-8")
+                                            conflict_entries.append({"path": p, "server_mtime_ms": server_mtime_ms})
+                                        except UnicodeDecodeError:
+                                            pull_paths.append(p)
+                                except Exception:
+                                    pull_paths.append(p)
+                                continue
+
+                            client_changed = client_mtime_ms > ledger_entry["synced_at_ms"]
+                            server_changed = server_mtime_ms > ledger_entry["server_mtime_ms"]
+
+                            if not client_changed and not server_changed:
+                                ok_paths.append(p)
+                            elif client_changed and not server_changed:
+                                push_paths.append(p)
+                            elif server_changed and not client_changed:
                                 pull_paths.append(p)
                             else:
-                                conflict_entries.append({"path": p, "server_mtime_ms": server_mtime_ms})
+                                is_bin = False
+                                try:
+                                    target.read_text(encoding="utf-8")
+                                except UnicodeDecodeError:
+                                    is_bin = True
+                                if is_bin:
+                                    pull_paths.append(p)
+                                else:
+                                    conflict_entries.append({"path": p, "server_mtime_ms": server_mtime_ms})
+
+                    await asyncio.to_thread(_process_entries)
 
                     # Server-only files → client should pull
                     try:
