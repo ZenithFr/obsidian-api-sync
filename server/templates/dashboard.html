@@ -348,15 +348,15 @@
 
 <!-- ── Tab Bar ────────────────────────────────────────────────── -->
 <div class="max-w-7xl mx-auto px-6 lg:px-10 pt-6 relative z-10 border-b border-border/40 mb-8">
-  <div class="relative flex gap-6 sm:gap-8" id="tab-bar">
-    <button onclick="switchTab('vault')"   id="tab-vault"   class="tab-btn active">Vault</button>
-    <button onclick="switchTab('tokens')"  id="tab-tokens"  class="tab-btn">Tokens</button>
-    <button onclick="switchTab('connect')" id="tab-connect" class="tab-btn">Connect</button>
-    <button onclick="switchTab('audit')"   id="tab-audit"   class="tab-btn">Audit Log</button>
-    <button onclick="switchTab('history')" id="tab-history" class="tab-btn">History</button>
-    <button onclick="switchTab('trash')"   id="tab-trash"   class="tab-btn">Trash</button>
+  <div class="relative flex gap-6 sm:gap-8" id="tab-bar" role="tablist" aria-label="Dashboard Views">
+    <button onclick="switchTab('vault')"   id="tab-vault"   role="tab" aria-selected="true" aria-controls="panel-vault" class="tab-btn active">Vault</button>
+    <button onclick="switchTab('tokens')"  id="tab-tokens"  role="tab" aria-selected="false" aria-controls="panel-tokens" class="tab-btn">Tokens</button>
+    <button onclick="switchTab('connect')" id="tab-connect" role="tab" aria-selected="false" aria-controls="panel-connect" class="tab-btn">Connect</button>
+    <button onclick="switchTab('audit')"   id="tab-audit"   role="tab" aria-selected="false" aria-controls="panel-audit" class="tab-btn">Audit Log</button>
+    <button onclick="switchTab('history')" id="tab-history" role="tab" aria-selected="false" aria-controls="panel-history" class="tab-btn">History</button>
+    <button onclick="switchTab('trash')"   id="tab-trash"   role="tab" aria-selected="false" aria-controls="panel-trash" class="tab-btn">Trash</button>
     <!-- Animated sliding indicator -->
-    <div id="tab-indicator" class="absolute bottom-0 h-[2px] rounded-full bg-primary"></div>
+    <div id="tab-indicator" class="absolute bottom-0 h-[2px] rounded-full bg-primary" aria-hidden="true"></div>
   </div>
 </div>
 
@@ -364,7 +364,7 @@
 <main class="max-w-7xl mx-auto px-6 lg:px-10 pb-20 relative z-10">
 
   <!-- ════════════════ TAB: VAULT ════════════════ -->
-  <div id="panel-vault" class="tab-panel stagger">
+  <div id="panel-vault" class="tab-panel stagger" role="tabpanel" aria-labelledby="tab-vault">
 
     <div class="card flex flex-col gap-5">
       <div class="flex items-start justify-between gap-4">
@@ -414,7 +414,7 @@
   </div>
 
   <!-- ════════════════ TAB: TOKENS ════════════════ -->
-  <div id="panel-tokens" class="tab-panel hidden stagger">
+  <div id="panel-tokens" class="tab-panel hidden stagger" role="tabpanel" aria-labelledby="tab-tokens">
 
     <!-- Generate Token -->
     <div class="card flex flex-col gap-5">
@@ -499,7 +499,7 @@
   </div>
 
   <!-- ════════════════ TAB: CONNECT ════════════════ -->
-  <div id="panel-connect" class="tab-panel hidden stagger">
+  <div id="panel-connect" class="tab-panel hidden stagger" role="tabpanel" aria-labelledby="tab-connect">
 
     <div class="card flex flex-col gap-5">
       <div>
@@ -566,7 +566,7 @@
   </div>
 
   <!-- ════════════════ TAB: AUDIT LOG ════════════════ -->
-  <div id="panel-audit" class="tab-panel hidden stagger">
+  <div id="panel-audit" class="tab-panel hidden stagger" role="tabpanel" aria-labelledby="tab-audit">
     <div class="card !p-0 overflow-hidden">
       <div class="p-5 border-b border-border/50 flex items-center justify-between flex-wrap gap-3">
         <div>
@@ -606,7 +606,7 @@
   </div>
 
   <!-- ════════════════ TAB: HISTORY ════════════════ -->
-  <div id="panel-history" class="tab-panel hidden stagger">
+  <div id="panel-history" class="tab-panel hidden stagger" role="tabpanel" aria-labelledby="tab-history">
     <div class="card">
       <div class="flex items-center justify-between mb-4">
         <div>
@@ -635,7 +635,7 @@
   </div>
 
   <!-- ════════════════ TAB: TRASH ════════════════ -->
-  <div id="panel-trash" class="tab-panel hidden stagger">
+  <div id="panel-trash" class="tab-panel hidden stagger" role="tabpanel" aria-labelledby="tab-trash">
     <div class="card">
       <div class="flex items-center justify-between mb-4">
         <div>
@@ -755,6 +755,7 @@ function switchTab(name) {
       panel.classList.add('hidden');
     }
     tabBtn.classList.toggle('active', id === name);
+    tabBtn.setAttribute('aria-selected', id === name ? 'true' : 'false');
   });
   updateTabIndicator(name);
   if (name === 'audit') loadAuditLog();
