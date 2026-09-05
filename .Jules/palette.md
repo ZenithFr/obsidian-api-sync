@@ -13,3 +13,7 @@
 ## 2025-02-18 - Caching original HTML in dataset
 **Learning:** When implementing temporary loading states on buttons via JavaScript, caching the original HTML in a local variable can cause the button to become permanently stuck in the loading state if clicked rapidly multiple times, because the subsequent click captures the "loading" HTML as the original.
 **Action:** Cache the original HTML in a dataset attribute (e.g., `data-original-html`) rather than a local variable to prevent the button from becoming permanently stuck in the loading state.
+
+## 2024-09-05 - Native Enter Submission on Standalone Inputs
+**Learning:** In the dashboard interface, I found that single-input controls (like "Update Path" and "Generate Token") lacked a surrounding `<form>` tag, which prevented native "Enter" key submission and harmed keyboard accessibility.
+**Action:** Always wrap standalone inputs and their accompanying action buttons in a `<form>` element, give the button `type="submit"`, and handle `onsubmit` correctly to ensure seamless "Enter" key functionality.
