@@ -47,7 +47,7 @@ def _sanitize_path(vault_path: str, relative_path: str) -> Path:
     vault_root = Path(vault_path).resolve()
     target = (vault_root / relative_path).resolve()
 
-    if not str(target).startswith(str(vault_root) + "/") and str(target) != str(vault_root):
+    if not target.is_relative_to(vault_root):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Path traversal detected: '{relative_path}' escapes the vault root.",
